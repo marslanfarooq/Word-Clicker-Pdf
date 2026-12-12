@@ -1,1 +1,57 @@
+name: Build Windows installer
 
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set version and update repository
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            V="${GITHUB_REF_NAME#v}"
+            sed -i "s/__version__ = \".*\"/__version__ = \"$V\"/" wordclicker/__init__.py
+          else
+            V=$(sed -n 's/^__version__ = "\(.*\)".*/\1/p' wordclicker/__init__.py)
+          fi
+          sed -i "s|^GITHUB_REPO = \"[^\"]*\"|GITHUB_REPO = \"$GITHUB_REPOSITORY\"|" wordclicker/updater.py
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+
+      - run: pip install -r requirements.txt pyinstaller
+
+      - run: pyinstaller --noconfirm --clean --windowed --name WordClicker --icon assets\icon.ico --add-data "assets;assets" main.py
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw "Inno Setup compiler not found" }
+          & $iscc.FullName "/DAppVersion=$env:APP_VERSION" installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: WordClicker-Setup
+          path: installer_output/WordClicker-Setup.exe
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer_output/WordClicker-Setup.exe
