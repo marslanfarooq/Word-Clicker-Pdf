@@ -99,9 +99,9 @@ class PageView(QAbstractScrollArea):
         super().__init__(parent)
         self.doc, self.path, self.docid, self.store = doc, path, docid, store
         self.sizes = [(p.rect.width, p.rect.height) for p in doc]
-        self.zoom, self.fit_mode, self.night = 1.0, "width", False
+        self.zoom, self.fit_mode, self.night = 1.0, None, False
         self.tops, self.total_h, self.max_w = [], 0, 1
-        self._cache, self._words = OrderedDict(), {}
+        self._cache, self._words, self.thumb_cache = OrderedDict(), {}, {}
         self.anchor = self.cur = None
         self._sel_active = self._drag = self._moved = False
         self._press_pos = QPoint()
@@ -198,8 +198,8 @@ class PageView(QAbstractScrollArea):
         self.scroll_to(pno)
 
     def restore(self, last):
+        self.set_zoom(1.0)
         if last:
-            if last.get("zoom"): self.set_zoom(last["zoom"])
             self.scroll_to(last.get("page", 0))
 
     # ---------- rendering ----------

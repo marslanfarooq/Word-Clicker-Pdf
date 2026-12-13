@@ -1,5 +1,6 @@
+import signal
 """Main window: tabs, toolbar, dictionary panel, saved words and notes lists, settings."""
-import html, os, re, sys, threading, time
+import hashlib, html, os, re, sys, threading, time
 
 try:
     import pymupdf as fitz
@@ -17,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QTabWidget, QToolBar, 
 from . import __version__, icons, lookup, updater
 from .theme import QSS, PANEL_CSS
 from .pdfview import PageView
-from .store import Store, doc_id
+from .store import Store, data_dir, doc_id
 
 LANGS = ["simple English", "English", "Urdu", "Hindi", "Arabic", "Spanish", "French", "German", "Chinese", "Turkish", "Bengali"]
 
@@ -64,15 +65,20 @@ def plain_icon(pm):
 
 
 def first_page_icon(path, w=110):
-    """Preview of a PDF's first page for the welcome screen."""
+    """Preview of a PDF's first page. Saved on disk, so the next start is instant."""
     try:
-        doc = fitz.open(path)
-        if doc.needs_pass or doc.page_count == 0: raise ValueError
-        page = doc[0]; sc = w / page.rect.width
-        pm = page.get_pixmap(matrix=fitz.Matrix(sc, sc), alpha=False)
-        img = QImage(pm.samples, pm.width, pm.height, pm.stride, QImage.Format.Format_RGB888).copy()
-        doc.close()
-        return plain_icon(framed(QPixmap.fromImage(img)))
+        key = hashlib.sha1(("%s|%s|%d" % (path, os.path.getmtime(path), w)).encode()).hexdigest()[:16]
+        cache = data_dir() / "thumbs"; cache.mkdir(exist_ok=True)
+        f = cache / (key + ".png")
+        pm = QPixmap(str(f)) if f.exists() else QPixmap()
+        if pm.isNull():
+            doc = fitz.open(path)
+            if doc.needs_pass or doc.page_count == 0: raise ValueError
+            page = doc[0]; sc = w / page.rect.width
+            pix = page.get_pixmap(matrix=fitz.Matrix(sc, sc), alpha=False)
+            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
+            doc.close(); pm = QPixmap.fromImage(img); pm.save(str(f), "PNG")
+        return plain_icon(framed(pm))
     except Exception:
         ph = QPixmap(w, int(w * 1.3)); ph.fill(QColor("#e4e9f1")); return plain_icon(framed(ph))
 
@@ -273,7 +279,9 @@ class MainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
         self.store = store or Store()
-        self.setWindowTitle("Word Clicker"); self.resize(1280, 820)
+        self.setWindowTitle("Word Clicker")
+        scr = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
+        self.resize(min(1280, scr.width() - 60) if scr else 1280, min(820, scr.height() - 80) if scr else 820)
         self.setAcceptDrops(True)
         self.update_info, self._dl_dlg, self._dl_cancel = None, None, threading.Event()
         self.check_bridge, self.dl_bridge = Bridge(self), Bridge(self)
@@ -293,7 +301,7 @@ class MainWindow(QMainWindow):
         self.panel.openSettings.connect(self.open_settings); self.panel.wordsChanged.connect(self.refresh_words)
         d = QDockWidget("Dictionary", self); d.setWidget(self.panel); d.setObjectName("dict")
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, d); self.dock_dict = d
-        d.setMinimumWidth(330)
+        d.setMinimumWidth(240)
 
         side = QTabWidget()
         self.words_list, self.notes_list = QListWidget(), QListWidget()
@@ -308,10 +316,11 @@ class MainWindow(QMainWindow):
         self.thumbs.setMovement(QListWidget.Movement.Static); self.thumbs.setSpacing(8); self.thumbs.setUniformItemSizes(True)
         self.thumbs.itemClicked.connect(lambda it: self.view() and self.view().goto_page(it.data(Qt.ItemDataRole.UserRole)))
         self._thumb_job, self._recent_icons, self._docks_ready = 0, {}, False
+        self.thumbs.verticalScrollBar().valueChanged.connect(lambda _: QTimer.singleShot(40, self._thumb_tick))
         side.addTab(self.thumbs, "Pages"); side.addTab(self.words_list, "My words"); side.addTab(self.notes_list, "Notes")
         d2 = QDockWidget("Library", self); d2.setWidget(side); d2.setObjectName("lib")
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d2); self.dock_lib = d2
-        d2.setMinimumWidth(240)
+        d2.setMinimumWidth(160)
 
         self._build_toolbar(); self._build_menu()
         self.dock_lib.hide(); self.dock_dict.hide()          # panels appear once a PDF is open
@@ -320,8 +329,8 @@ class MainWindow(QMainWindow):
 
     # ----- UI building -----
     def _welcome(self):
-        w = QWidget(); outer = QVBoxLayout(w); outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        card = QFrame(); card.setMinimumWidth(820); card.setMaximumWidth(860); card.setStyleSheet("QFrame#card{background:#fff;border:1px solid #e3e7ee;border-radius:18px}")
+        w = QWidget(); outer = QVBoxLayout(w)
+        card = QFrame(); card.setMaximumWidth(860)      # no minimum width: it must be able to shrink
         card.setObjectName("card"); lay = QVBoxLayout(card); lay.setContentsMargins(36, 34, 36, 30); lay.setSpacing(6)
         logo = QLabel(); logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ip = resource_path("assets/icon.png")
@@ -342,7 +351,8 @@ class MainWindow(QMainWindow):
         lay.addWidget(logo); lay.addWidget(t); lay.addWidget(s); lay.addSpacing(16)
         lay.addWidget(b, 0, Qt.AlignmentFlag.AlignCenter); lay.addWidget(hint)
         lay.addWidget(self.recent_head); lay.addWidget(self.recent_list)
-        outer.addWidget(card, 0, Qt.AlignmentFlag.AlignCenter)
+        row = QHBoxLayout(); row.addStretch(1); row.addWidget(card, 100); row.addStretch(1)     # centred, but flexible
+        outer.addStretch(1); outer.addLayout(row); outer.addStretch(1)
         return w
 
     def _act(self, text, slot, key=None, icon=None, tip=None):
@@ -373,8 +383,17 @@ class MainWindow(QMainWindow):
         tb.addAction(self._act("Zoom in", lambda: self._zoom(1.2), "Ctrl+=", icons.plus_icon()))
         sp = QWidget(); sp.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred); tb.addWidget(sp)
         self.search = QLineEdit(); self.search.setPlaceholderText("Search in document   Ctrl+F"); self.search.setFixedWidth(250)
-        self.search.setClearButtonEnabled(True); self.search.returnPressed.connect(self._search)
-        self.search.addAction(icons.search_icon(), QLineEdit.ActionPosition.LeadingPosition)
+        self.search.returnPressed.connect(self._search)
+        # magnifier and clear button are small widgets placed by hand, so they stay centred whatever the style sheet does
+        self.search.setFixedHeight(32); self.search.setTextMargins(22, 0, 24, 0)
+        ico = QLabel(self.search); ico.setPixmap(icons.search_icon().pixmap(16, 16)); ico.setGeometry(10, 8, 16, 16)
+        ico.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents); ico.setStyleSheet("background:transparent;border:0")
+        clr = QToolButton(self.search); clr.setIcon(icons.close_icon()); clr.setAutoRaise(True); clr.setToolTip("Clear")
+        clr.setCursor(Qt.CursorShape.PointingHandCursor); clr.setFixedSize(20, 20); clr.move(250 - 28, 6); clr.hide()
+        clr.setStyleSheet("QToolButton{padding:0;min-width:0;min-height:0;border:0;background:transparent}"
+                          "QToolButton:hover{background:#d0dbea;border-radius:10px}")
+        clr.clicked.connect(lambda: (self.search.clear(), self._search()))
+        self.search.textChanged.connect(lambda t: clr.setVisible(bool(t)))
         tb.addWidget(self.search)
         self.hit_label = QLabel(" "); self.hit_label.setStyleSheet("color:#66707d"); tb.addWidget(self.hit_label)
         tb.addAction(self._act("Previous match", lambda: self._search_step(-1), "Shift+F3", icons.up_icon()))
@@ -475,22 +494,33 @@ class MainWindow(QMainWindow):
             if u.toLocalFile().lower().endswith(".pdf"): self.open_pdf(u.toLocalFile())
 
     def _build_thumbs(self):
-        self.thumbs.clear(); self._thumb_job += 1
+        self.thumbs.clear()
         v = self.view()
         if not v: return
-        ph = framed(QPixmap(112, 150)); ph.fill(QColor(0, 0, 0, 0))
+        if not hasattr(v, "thumb_cache"): v.thumb_cache = {}      # safety for older pdfview.py files
+        ph = plain_icon(framed(QPixmap(112, 150)))
         for i in range(len(v.sizes)):
-            it = QListWidgetItem(plain_icon(ph), str(i + 1)); it.setData(Qt.ItemDataRole.UserRole, i)
+            it = QListWidgetItem(v.thumb_cache.get(i) or ph, str(i + 1)); it.setData(Qt.ItemDataRole.UserRole, i)
             it.setTextAlignment(Qt.AlignmentFlag.AlignHCenter); self.thumbs.addItem(it)
-        self._fill_thumbs(self._thumb_job, v, 0)
+        QTimer.singleShot(0, self._thumb_tick)
 
-    def _fill_thumbs(self, job, v, start):
-        if job != self._thumb_job or v is not self.view(): return
-        end = min(start + 6, len(v.sizes))
-        for i in range(start, end):
-            try: self.thumbs.item(i).setIcon(plain_icon(framed(v.thumbnail(i, 112))))
-            except Exception: pass
-        if end < len(v.sizes): QTimer.singleShot(12, lambda: self._fill_thumbs(job, v, end))
+    def _thumb_tick(self):
+        """Render a few thumbnails near what is visible, then repeat until the visible ones are done."""
+        v, n = self.view(), self.thumbs.count()
+        if not v or n != len(v.sizes): return
+        if not hasattr(v, "thumb_cache"): v.thumb_cache = {}
+        vp = self.thumbs.viewport().rect()
+        a, b = self.thumbs.indexAt(vp.topLeft()), self.thumbs.indexAt(vp.bottomRight())
+        lo = a.row() if a.isValid() else 0
+        hi = b.row() if b.isValid() else lo + 12
+        done = 0
+        for i in range(max(0, lo - 4), min(n - 1, hi + 6) + 1):
+            if i not in v.thumb_cache:
+                try: v.thumb_cache[i] = plain_icon(framed(v.thumbnail(i, 112)))
+                except Exception: v.thumb_cache[i] = self.thumbs.item(i).icon()
+                self.thumbs.item(i).setIcon(v.thumb_cache[i]); done += 1
+                if done >= 4: break
+        if done: QTimer.singleShot(10, self._thumb_tick)
 
     def _tab_changed(self, _):
         v = self.view(); self.refresh_notes(); self._build_thumbs()
@@ -649,13 +679,22 @@ class MainWindow(QMainWindow):
     def refresh_recent(self):
         self.recent_list.clear(); self.recent_menu.clear()
         self.recent_head.setVisible(bool(self.store.recent())); self.recent_list.setVisible(bool(self.store.recent()))
-        self.recent_head.setText("RECENT FILES")
+        self.recent_head.setText("RECENT FILES"); QTimer.singleShot(40, self._fill_recent)
         for n, p in enumerate(self.store.recent()):
             if n < 5:
-                if p not in self._recent_icons: self._recent_icons[p] = first_page_icon(p)
-                it = QListWidgetItem(self._recent_icons[p], os.path.basename(p)); it.setToolTip(p); it.setData(Qt.ItemDataRole.UserRole, p)
+                it = QListWidgetItem(self._recent_icons.get(p) or self._placeholder_icon(), os.path.basename(p)); it.setToolTip(p); it.setData(Qt.ItemDataRole.UserRole, p)
                 it.setTextAlignment(Qt.AlignmentFlag.AlignHCenter); self.recent_list.addItem(it)
             self.recent_menu.addAction(os.path.basename(p)).triggered.connect(lambda _=False, p=p: self.open_pdf(p))
+
+    def _placeholder_icon(self):
+        ph = QPixmap(110, 143); ph.fill(QColor("#e4e9f1")); return plain_icon(framed(ph))
+
+    def _fill_recent(self):
+        for i in range(self.recent_list.count()):
+            it = self.recent_list.item(i); p = it.data(Qt.ItemDataRole.UserRole)
+            if p not in self._recent_icons:
+                self._recent_icons[p] = first_page_icon(p); it.setIcon(self._recent_icons[p])
+                QTimer.singleShot(15, self._fill_recent); return      # one per tick keeps the window responsive
 
     def refresh_words(self):
         self.words_list.clear()
@@ -704,6 +743,10 @@ def run(argv):
     app = QApplication(argv)
     app.setApplicationName("Word Clicker"); app.setStyle("Fusion"); app.setStyleSheet(QSS)
     win = MainWindow(); win.show()
+
+    # Ctrl+C in the terminal closes the windows normally, so the last page is saved
+    signal.signal(signal.SIGINT, lambda *_: app.closeAllWindows())
+    wake = QTimer(); wake.timeout.connect(lambda: None); wake.start(200)   # lets Python notice Ctrl+C
     QTimer.singleShot(4000, win.auto_check)
     for a in argv[1:]:
         if a.lower().endswith(".pdf") and os.path.exists(a): win.open_pdf(a)
