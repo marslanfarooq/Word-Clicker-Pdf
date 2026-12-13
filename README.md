@@ -54,4 +54,4 @@ Or let GitHub do it: push a tag such as `v1.0.0` (or run **Actions → Build Win
 | `.github/workflows/build.yml` | Builds the installer on GitHub |
 
 ## License note
-PDF drawing uses [PyMuPDF](https://pymupdf.readthedocs.io/), which is licensed **AGPL-3.0**, and the UI uses PySide6 (LGPL). Because of PyMuPDF, publish this project under the **AGPL-3.0** license (on GitHub: Add file → Create new file → name it `LICENSE` → "Choose a license template").
+PDF drawing uses [PyMuPDF](https://pymupdf.readthedocs.io/), which is licensed **AGPL-3.0**, and the UI uses PySide6 (LGPL). Because of PyMuPDF, publish this project under the **AGPL-3.0** license.
