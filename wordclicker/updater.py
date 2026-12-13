@@ -6,7 +6,7 @@ The release must contain the file WordClicker-Setup.exe (the GitHub workflow add
 import hashlib, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
 from urllib.parse import urlparse
 
-GITHUB_REPO = "https://github.com/marslanfarooq/Word-Clicker-Pdf"   # <-- change this
+GITHUB_REPO = "marslanfarooq/Word-Clicker-Pdf"
 UA = {"User-Agent": "WordClicker-Updater", "Accept": "application/vnd.github+json"}
 
 

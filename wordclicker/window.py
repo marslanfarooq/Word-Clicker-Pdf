@@ -465,7 +465,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(1); self._zoom_changed(v, v.zoom)
         if not self._docks_ready:
             self._docks_ready = True; self.dock_lib.show(); self.dock_dict.show()
-            self.resizeDocks([self.dock_lib, self.dock_dict], [240, 340], Qt.Orientation.Horizontal)
+            self.resizeDocks([self.dock_lib, self.dock_dict], [170, 280], Qt.Orientation.Horizontal)
         last = self.store.get_last(v.docid)
         QTimer.singleShot(0, lambda: v.restore(last))
         self.store.touch_recent(path); self.refresh_recent(); self.refresh_notes()
@@ -584,7 +584,7 @@ class MainWindow(QMainWindow):
 
     # ----- updates -----
     def auto_check(self):
-        if self.store.setting("autoUpdate") and time.time() - float(self.store.setting("lastUpdateCheck") or 0) > 86400:
+        if self.store.setting("autoUpdate"):
             self.store.set_settings({"lastUpdateCheck": time.time()})
             self.check_updates(silent=True)
 
@@ -606,8 +606,8 @@ class MainWindow(QMainWindow):
             return
         self.update_info = r
         self._set_badge(r["version"])
-        if silent: self.statusBar().showMessage("Update %s is available - click the Update button." % r["version"], 15000)
-        else: self._offer_update(r)
+        if not silent or (updater.can_self_update() and r.get("asset")):
+            self._offer_update(r)
 
     def _set_badge(self, version):
         self.a_update.setText("Update available"); self.a_update.setIcon(icons.update_icon("#2f6fe4"))
