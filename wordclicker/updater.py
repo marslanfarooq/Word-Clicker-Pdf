@@ -1,6 +1,6 @@
 """Checks GitHub Releases for a newer version, downloads the installer and runs it.
 
-EDIT GITHUB_REPO below to your own "username/repository" (for example "ali123/word-clicker").
+GITHUB_REPO below is written as "username/repository", not as a web address.
 The release must contain the file WordClicker-Setup.exe (the GitHub workflow adds it for you).
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request

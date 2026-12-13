@@ -157,6 +157,7 @@ class DictPanel(QWidget):
         self.tabs = QTabBar(); self.tabs.setExpanding(True)
         for t in ("Meaning", "Sentence", "Paragraph"): self.tabs.addTab(t)
         self.tabs.currentChanged.connect(lambda _: self._refresh())
+        self.tabs.setStyleSheet("QTabBar::tab{padding:9px 6px}")        # so all three fit
         lay.addWidget(self.tabs)
         self.view = QTextBrowser(); self.view.setOpenLinks(False); self.view.document().setDefaultStyleSheet(PANEL_CSS)
         self.view.anchorClicked.connect(self._link)
@@ -275,6 +276,20 @@ class DictPanel(QWidget):
             self.view.setHtml(quote + md_html(answer))
 
 
+def dock_title(dock, text):
+    """Own title bar for a side panel, so its float and close buttons use our icons."""
+    bar = QWidget(); row = QHBoxLayout(bar); row.setContentsMargins(12, 6, 6, 4); row.setSpacing(2)
+    label = QLabel(text); label.setStyleSheet("font-weight:600")
+    row.addWidget(label); row.addStretch()
+    for icon, tip, slot in ((icons.float_icon(), "Float / dock the panel", lambda: dock.setFloating(not dock.isFloating())),
+                            (icons.close_icon(), "Close (open again from the View menu)", dock.close)):
+        b = QToolButton(); b.setIcon(icon); b.setIconSize(QSize(16, 16)); b.setToolTip(tip)
+        b.setStyleSheet("QToolButton{padding:2px;min-width:20px;min-height:20px}")
+        b.setCursor(Qt.CursorShape.PointingHandCursor); b.clicked.connect(lambda _=False, slot=slot: slot())
+        row.addWidget(b)
+    dock.setTitleBarWidget(bar)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, store=None):
         super().__init__()
@@ -299,7 +314,7 @@ class MainWindow(QMainWindow):
 
         self.panel = DictPanel(self.store)
         self.panel.openSettings.connect(self.open_settings); self.panel.wordsChanged.connect(self.refresh_words)
-        d = QDockWidget("Dictionary", self); d.setWidget(self.panel); d.setObjectName("dict")
+        d = QDockWidget("Dictionary", self); d.setWidget(self.panel); d.setObjectName("dict"); dock_title(d, "Dictionary")
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, d); self.dock_dict = d
         d.setMinimumWidth(240)
 
@@ -317,8 +332,12 @@ class MainWindow(QMainWindow):
         self.thumbs.itemClicked.connect(lambda it: self.view() and self.view().goto_page(it.data(Qt.ItemDataRole.UserRole)))
         self._thumb_job, self._recent_icons, self._docks_ready = 0, {}, False
         self.thumbs.verticalScrollBar().valueChanged.connect(lambda _: QTimer.singleShot(40, self._thumb_tick))
-        side.addTab(self.thumbs, "Pages"); side.addTab(self.words_list, "My words"); side.addTab(self.notes_list, "Notes")
-        d2 = QDockWidget("Library", self); d2.setWidget(side); d2.setObjectName("lib")
+        for page, icon, name in ((self.thumbs, icons.pages_icon(), "Pages"), (self.words_list, icons.words_icon(), "My words"),
+                                 (self.notes_list, icons.notes_icon(), "Notes")):
+            side.setTabToolTip(side.addTab(page, icon, ""), name)
+        side.setIconSize(QSize(20, 20))
+        side.tabBar().setStyleSheet("QTabBar::tab{padding:8px 6px}")    # so all three fit
+        d2 = QDockWidget("Library", self); d2.setWidget(side); d2.setObjectName("lib"); dock_title(d2, "Library")
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, d2); self.dock_lib = d2
         d2.setMinimumWidth(160)
 
