@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Word Clicker has no accounts, ads or analytics. Words, notes, highlights, settings and API keys are stored on your computer.
+VerbaPage has no accounts, ads or analytics. Words, notes, highlights, your library (folder paths, collections, a search index of your PDFs' titles and first pages), settings and API keys are stored on your computer.
 
 The app connects to these services:
 - dictionaryapi.dev and datamuse.com: the word you look up
@@ -9,3 +9,5 @@ The app connects to these services:
 - Google Search: opens in your browser if you choose to search a word
 
 These services have their own privacy policies.
+
+The library search runs entirely on your computer; your files are never uploaded.

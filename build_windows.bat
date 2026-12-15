@@ -1,6 +1,6 @@
 @echo off
 setlocal
-REM Builds WordClicker.exe (folder dist\WordClicker) and, if Inno Setup is installed, the installer.
+REM Builds VerbaPage.exe (folder dist\VerbaPage) and, if Inno Setup is installed, the installer.
 REM Uses Python 3.12, 3.11 or 3.10 only. Python 3.13 causes the "python313.dll" error, so it is never used.
 
 if exist build rmdir /s /q build
@@ -33,12 +33,12 @@ call .venv\Scripts\activate || goto :err
 python --version
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller || goto :err
-pyinstaller --noconfirm --clean --windowed --name WordClicker --icon assets\icon.ico --add-data "assets;assets" main.py || goto :err
+pyinstaller --noconfirm --clean --windowed --name VerbaPage --icon assets\icon.ico --add-data "assets;assets" main.py || goto :err
 echo.
 echo Python DLL inside the app:
-dir /b dist\WordClicker\_internal\python3*.dll
+dir /b dist\VerbaPage\_internal\python3*.dll
 echo.
-echo App built: dist\WordClicker\WordClicker.exe  (keep the _internal folder next to the exe)
+echo App built: dist\VerbaPage\VerbaPage.exe  (keep the _internal folder next to the exe)
 set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if exist %ISCC% (
   %ISCC% installer.iss && echo Installer built in the installer_output folder.

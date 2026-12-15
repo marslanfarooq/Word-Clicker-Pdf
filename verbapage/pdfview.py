@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QMenu, QFrame, QHBoxLayout, 
                                QDialog, QVBoxLayout, QPlainTextEdit, QLabel, QPushButton)
 
 GAP = 14
-BG = "#4b4e53"
+from .theme import PALETTE
+BG = PALETTE["pdf_bg"]
 COLORS = {"Yellow": "#ffe14a", "Green": "#5ed486", "Blue": "#6aa9ff", "Pink": "#ff7ab8"}
 SENT_END = re.compile(r"[.!?][\"')\]”’]*$")
 NOTE_W, NOTE_H = 22, 20
@@ -68,9 +69,9 @@ class SelBar(QFrame):
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("selbar")
-        self.setStyleSheet("#selbar{background:#262a31;border-radius:10px}"
+        self.setStyleSheet("#selbar{background:%s;border-radius:10px}" % PALETTE["primary"] + ""
                            "#selbar QToolButton{color:#ffffff;padding:6px 11px;border:0;border-radius:7px;font-weight:500}"
-                           "#selbar QToolButton:hover{background:#464c57}#selbar QToolButton::menu-indicator{width:0}")
+                           "#selbar QToolButton:hover{background:%s}" % PALETTE["primary_hover"] + "#selbar QToolButton::menu-indicator{width:0}")
         lay = QHBoxLayout(self); lay.setContentsMargins(4, 3, 4, 3); lay.setSpacing(2)
         hb = QToolButton(); hb.setText("Highlight ▾"); hb.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         m = QMenu(hb)
@@ -198,7 +199,13 @@ class PageView(QAbstractScrollArea):
         self.scroll_to(pno)
 
     def restore(self, last):
-        self.set_zoom(1.0)
+        """Open at the saved place. A document never seen before opens 'fit width', so the page fills the window."""
+        if last and last.get("fit") == "page":
+            self.set_zoom(1.0, "page")
+        elif last and last.get("fit") is None and last.get("zoom") and "fit" in last:
+            self.set_zoom(last["zoom"])
+        else:
+            self.set_zoom(1.0, "width")
         if last:
             self.scroll_to(last.get("page", 0))
 
@@ -244,7 +251,7 @@ class PageView(QAbstractScrollArea):
                     c = QColor("#ff8a00"); c.setAlpha(190 if i == self.hit_i else 95)
                     p.fillRect(self._r(pno, *q), c)
             for q in sel.get(pno, []):
-                p.fillRect(self._r(pno, *q), QColor(40, 110, 255, 85))
+                p.fillRect(self._r(pno, *q), QColor(31, 166, 160, 95))
             for n in self.notes:
                 if n["p"] == pno:
                     nr = self._note_rect(n)
@@ -366,7 +373,7 @@ class PageView(QAbstractScrollArea):
         p = max(rects); q = rects[p][-1]
         r = self._r(p, *q)
         single = len(self._sel_items()) == 1
-        self.selbar.btn_lookup.setVisible(single); self.selbar.btn_explain.setVisible(not single)
+        self.selbar.btn_lookup.setVisible(single); self.selbar.btn_explain.setVisible(True)
         self.selbar.adjustSize()
         x = min(max(4, r.center().x() - self.selbar.width() / 2), self.viewport().width() - self.selbar.width() - 4)
         y = r.top() - self.selbar.height() - 6
@@ -560,6 +567,7 @@ class PageView(QAbstractScrollArea):
         if target and target["word"]:
             m.addAction("Look up “%s”" % target["word"]).triggered.connect(lambda: self.lookupRequested.emit(target))
             m.addAction("Save word “%s”" % target["word"]).triggered.connect(lambda: self.saveWordRequested.emit(target))
+            m.addAction("Explain this sentence").triggered.connect(lambda: self.explainRequested.emit(target))
         if len(items) > 1:
             m.addAction("Explain selection").triggered.connect(self._bar_explain)
         if items:

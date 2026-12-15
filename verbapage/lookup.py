@@ -1,7 +1,7 @@
 """Word meanings (free dictionaryapi.dev) and optional AI explanations (Gemini or Claude)."""
 import json, re, urllib.error, urllib.parse, urllib.request
 
-UA = {"User-Agent": "WordClicker/1.0"}
+UA = {"User-Agent": "VerbaPage/2.0"}
 
 
 class AIError(Exception):
@@ -77,15 +77,27 @@ def define(word):
         return {"error": "Could not reach the dictionary. Check your internet connection."}
 
 
-def build_prompt(kind, text, lang):
-    text = text[:4000]
-    if kind == "paragraph":
-        return ("Explain this paragraph in %s. Give the main idea in one or two sentences, then 2-4 short bullet "
-                "points (start each with '- ') with the key details and simple meanings of any difficult words. "
-                "Nothing else.\n\nParagraph: %s" % (lang, text))
-    return ("Explain this text in %s. First give its meaning in 1-3 short sentences. Then, if there are difficult "
-            "words or phrases, list them as bullet points (start each with '- ') with a simple meaning. "
-            "Nothing else.\n\nText: %s" % (lang, text))
+def build_explain_prompt(target, context, lang):
+    """One prompt for the single "Explanation" tab: a full, easy explanation.
+    target  = the text the reader picked (a sentence, or their selection)
+    context = the paragraph around it, so the AI understands what it is about."""
+    target, context = (target or "").strip()[:3000], (context or "").strip()[:3000]
+    p = ("You are a patient teacher. Explain the text below in %s, in plain simple words, so a student who reads it "
+         "for the first time fully understands it. Be thorough, not short. Use exactly this layout:\n"
+         "**In short:** one clear sentence with the main idea.\n"
+         "**Explained step by step:**\n"
+         "- 6 to 10 bullet points (start each line with '- '). Each bullet MUST begin with a bold 2-4 word concept label, "
+         "like '- **Main idea:** ...'. Then 1-3 sentences: what the text says, "
+         "WHY it is so, how the parts connect, and what any technical idea really means in everyday language.\n"
+         "**Example:**\n"
+         "- one simple real-life example or analogy that makes it easy to picture.\n"
+         "**Remember:**\n"
+         "- one bullet with the key takeaway.\n"
+         "Do not copy the text. Do not just list word definitions (a dictionary does that); explain the ideas.\n\n"
+         "Text: %s" % (lang, target))
+    if context and context != target and len(context) > len(target):
+        p += "\n\n(For background, this text comes from this paragraph: %s)" % context
+    return p
 
 
 def _post(url, headers, body, timeout=45):
@@ -116,14 +128,14 @@ def ask_ai(settings, prompt):
             raise AIError("NOKEY")
         d = _post("https://api.anthropic.com/v1/messages",
                   {"x-api-key": key, "anthropic-version": "2023-06-01"},
-                  {"model": settings["claudeModel"], "max_tokens": 900,
+                  {"model": settings["claudeModel"], "max_tokens": 2500,
                    "messages": [{"role": "user", "content": prompt}]})
         return "".join(b.get("text", "") for b in d.get("content", [])).strip()
     key = settings["geminiKey"].strip()
     if not key:
         raise AIError("NOKEY")
     d = _post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % settings["geminiModel"].replace("models/", "").strip(),
-              {"x-goog-api-key": key}, {"contents": [{"parts": [{"text": prompt}]}]})
+              {"x-goog-api-key": key}, {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": 4096}})
     try:
         return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
     except Exception:

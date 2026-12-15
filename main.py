@@ -1,5 +1,5 @@
 import sys
-from wordclicker.window import run
+from verbapage.window import run
 
 if __name__ == "__main__":
     sys.exit(run(sys.argv))

@@ -1,13 +1,14 @@
 """Checks GitHub Releases for a newer version, downloads the installer and runs it.
 
 GITHUB_REPO below is written as "username/repository", not as a web address.
-The release must contain the file WordClicker-Setup.exe (the GitHub workflow adds it for you).
+The release must contain the file VerbaPage-Setup.exe (the GitHub workflow adds it for you).
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
 from urllib.parse import urlparse
 
-GITHUB_REPO = "marslanfarooq/Word-Clicker-Pdf"
-UA = {"User-Agent": "WordClicker-Updater", "Accept": "application/vnd.github+json"}
+GITHUB_REPO = "marslanfarooq/Word-Clicker-Pdf"      # <- change to "your-username/VerbaPage" if you rename the repository
+GITHUB_URL = "https://github.com/" + GITHUB_REPO
+UA = {"User-Agent": "VerbaPage-Updater", "Accept": "application/vnd.github+json"}
 
 
 def parse_version(v):
@@ -65,9 +66,9 @@ def download(asset, progress=None, cancelled=None):
     """Downloads the installer to a temp folder. Returns the file path. Raises RuntimeError on problems."""
     if not asset or not _allowed(asset["url"]):
         raise RuntimeError("The update file is missing or is not from GitHub.")
-    folder = os.path.join(tempfile.gettempdir(), "WordClicker-Update")
+    folder = os.path.join(tempfile.gettempdir(), "VerbaPage-Update")
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, "WordClicker-Setup.exe")
+    path = os.path.join(folder, "VerbaPage-Setup.exe")
     h, got = hashlib.sha256(), 0
     try:
         req = urllib.request.Request(asset["url"], headers={"User-Agent": UA["User-Agent"]})
@@ -100,6 +101,11 @@ def download(asset, progress=None, cancelled=None):
         except OSError: pass
         raise RuntimeError(problem)
     return path
+
+
+def overall_percent(got, total):
+    """Download covers the first 90 % of the update bar; checking, backing up and installing fill the rest."""
+    return int(min(90, (got * 90 / total) if total else 0))
 
 
 def run_installer(path):

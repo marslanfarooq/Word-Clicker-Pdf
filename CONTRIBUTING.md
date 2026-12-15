@@ -1,4 +1,4 @@
-# Contributing to Word Clicker
+# Contributing to VerbaPage
 
 Thanks for helping. Testers, designers, writers and developers are all welcome, including beginners.
 
@@ -20,6 +20,7 @@ Run the tests before you send a change:
 ```bash
 python tests/smoke_test.py
 python tests/test_updater.py
+python tests/test_library.py
 ```
 
 ## Roadmap: where we need help
@@ -31,7 +32,7 @@ python tests/test_updater.py
 | Linux | No package yet; try running from source | Testing, AppImage or .deb build |
 | macOS | Untested | Testing, .app/.dmg build |
 
-For Linux and macOS, also check where settings are saved (`wordclicker/store.py`) and make the updater work (`wordclicker/updater.py`), which currently installs updates on Windows only.
+For Linux and macOS, also check where settings are saved (`verbapage/store.py`) and make the updater work (`verbapage/updater.py`), which currently installs updates on Windows only.
 
 ### File formats
 Today the app opens PDF only.

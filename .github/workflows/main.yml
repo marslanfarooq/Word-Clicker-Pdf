@@ -24,16 +24,16 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             V="${GITHUB_REF_NAME#v}"
-            sed -i "s/__version__ = \".*\"/__version__ = \"$V\"/" wordclicker/__init__.py
+            sed -i "s/__version__ = \".*\"/__version__ = \"$V\"/" verbapage/__init__.py
           else
-            V=$(sed -n 's/^__version__ = "\(.*\)".*/\1/p' wordclicker/__init__.py)
+            V=$(sed -n 's/^__version__ = "\(.*\)".*/\1/p' verbapage/__init__.py)
           fi
-          sed -i "s|^GITHUB_REPO = \"[^\"]*\"|GITHUB_REPO = \"$GITHUB_REPOSITORY\"|" wordclicker/updater.py
+          sed -i "s|^GITHUB_REPO = \"[^\"]*\"|GITHUB_REPO = \"$GITHUB_REPOSITORY\"|" verbapage/updater.py
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
 
       - run: pip install -r requirements.txt pyinstaller
 
-      - run: pyinstaller --noconfirm --clean --windowed --name WordClicker --icon assets\icon.ico --add-data "assets;assets" main.py
+      - run: pyinstaller --noconfirm --clean --windowed --name VerbaPage --icon assets\icon.ico --add-data "assets;assets" main.py
 
       - name: Build installer
         shell: pwsh
@@ -46,12 +46,12 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: WordClicker-Setup
-          path: installer_output/WordClicker-Setup.exe
+          name: VerbaPage-Setup
+          path: installer_output/VerbaPage-Setup.exe
           if-no-files-found: error
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: installer_output/WordClicker-Setup.exe
+          files: installer_output/VerbaPage-Setup.exe

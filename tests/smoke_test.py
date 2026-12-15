@@ -12,11 +12,11 @@ d.save(pdf)
 from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
 from PySide6.QtCore import Qt, QPoint, QPointF
-from wordclicker import lookup
+from verbapage import lookup
 lookup.define=lambda w: {"word":w,"base":w.lower(),"phonetic":"/ˈwʌn.də.fəl/","meanings":[{"pos":"adjective","defs":[{"d":"Inspiring delight.","ex":"a wonderful day"}]}],"syns":["great","marvellous"]}
-from wordclicker.store import Store
-from wordclicker.window import MainWindow
-from wordclicker.theme import QSS
+from verbapage.store import Store
+from verbapage.window import MainWindow
+from verbapage.theme import QSS
 
 def spin(ms):
     """Run the Qt event loop for a while (QTest.qWait can starve background threads)."""
